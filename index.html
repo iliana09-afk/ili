@@ -25,7 +25,14 @@
       overflow: hidden;
     }
     button, input, textarea { font: inherit; }
-    button { border: 0; cursor: pointer; }
+    button {
+      border: 0;
+      cursor: pointer;
+      transition: transform .16s cubic-bezier(.2, 1.5, .45, 1), box-shadow .16s ease, filter .16s ease;
+    }
+    button:hover { transform: translateY(-2px) scale(1.035) rotate(-.6deg); }
+    button:active { transform: scale(.93) rotate(1deg); }
+    button:focus-visible { outline: 3px solid #735cff; outline-offset: 3px; }
     .app {
       position: relative;
       width: 100%;
@@ -536,9 +543,12 @@
       padding: 20px;
       overflow: hidden;
       position: relative;
+      box-shadow: 0 7px 0 rgba(0,0,0,.12), 0 12px 24px rgba(0,0,0,.1);
     }
     .game-launcher:first-child { background: linear-gradient(145deg, #ff7b54, #ffb44a); }
     .game-launcher:last-child { background: linear-gradient(145deg, #684df4, #38bdf8); }
+    .game-launcher:hover { box-shadow: 0 10px 0 rgba(0,0,0,.1), 0 18px 30px rgba(0,0,0,.14); filter: saturate(1.15); }
+    .game-launcher:active { box-shadow: 0 2px 0 rgba(0,0,0,.12); }
     .game-launcher strong { display: block; font-size: 22px; }
     .game-launcher span { display: block; margin-top: 6px; opacity: .85; }
     .game-launcher b { position: absolute; right: 18px; bottom: 8px; font-size: 78px; opacity: .18; }
@@ -553,13 +563,14 @@
     }
     .ttt-cell {
       border-radius: 18px;
-      border: 0;
-      background: #fff;
-      box-shadow: 0 5px 16px rgba(0,0,0,.08);
+      background: linear-gradient(145deg, #fff, #f1efff);
+      box-shadow: 0 5px 0 #ddd8f4, 0 8px 16px rgba(0,0,0,.08);
       color: #111;
       font-size: 54px;
       font-weight: 800;
     }
+    .ttt-cell[data-mark="X"] { color: #ff684d; }
+    .ttt-cell[data-mark="O"] { color: #684df4; }
     .ttt-cell.win { background: #fffc00; }
     .game-reset {
       display: block;
@@ -567,8 +578,10 @@
       margin: 18px auto 0;
       padding: 0 20px;
       border-radius: 22px;
-      background: #111;
-      color: #fff;
+      background: linear-gradient(135deg, #fffc00, #ffcf52);
+      color: #222;
+      font-weight: 800;
+      box-shadow: 0 4px 0 #e5b72c;
     }
     .tap-game {
       min-height: 520px;
@@ -581,11 +594,12 @@
       width: 100%;
       font-weight: 850;
       font-size: 26px;
-      background: #fffc00;
+      background: linear-gradient(145deg, #fffc00, #ffe35b);
       transition: background .12s, color .12s;
+      box-shadow: 0 7px 0 #e1c800, 0 14px 26px rgba(0,0,0,.12);
     }
-    .tap-game.waiting { background: #ff5a67; color: #fff; }
-    .tap-game.ready { background: #38d79f; color: #062c20; }
+    .tap-game.waiting { background: linear-gradient(145deg, #ff5a67, #ff8e72); color: #fff; box-shadow: 0 7px 0 #ce3f55; }
+    .tap-game.ready { background: linear-gradient(145deg, #38d79f, #a6f36d); color: #062c20; box-shadow: 0 7px 0 #20ad7b; }
     .tap-game small { display: block; margin-top: 8px; font-size: 14px; font-weight: 650; }
     .toast {
       position: absolute;
@@ -967,10 +981,10 @@
       $("gameBody").innerHTML = `
         <div class="game-hub">
           <button class="game-launcher" id="launchTicTacToe" type="button">
-            <strong>Tic-Tac-Toe</strong><span>Challenge the bot</span><b>XO</b>
+            <strong>Tic-Tac-Toe</strong><span>Can you outsmart the tiny bot? 🤖</span><b>XO</b>
           </button>
           <button class="game-launcher" id="launchTap" type="button">
-            <strong>Quick Tap</strong><span>Test your reaction speed</span><b>⚡</b>
+            <strong>Quick Tap</strong><span>Wait for green. Don't bonk early! ⚡</span><b>⚡</b>
           </button>
         </div>`;
       $("launchTicTacToe").onclick = startTicTacToe;
@@ -998,9 +1012,9 @@
         $("gameBody").innerHTML = `
           <div class="ttt-status">${message}</div>
           <div class="ttt-board">
-            ${board.map((value, i) => `<button class="ttt-cell" data-cell="${i}" type="button">${value}</button>`).join("")}
+            ${board.map((value, i) => `<button class="ttt-cell" data-cell="${i}" data-mark="${value}" type="button">${value}</button>`).join("")}
           </div>
-          <button class="game-reset" type="button">Play again</button>`;
+          <button class="game-reset" type="button">Run it back ↻</button>`;
         document.querySelectorAll(".ttt-cell").forEach((cell) => cell.onclick = playerMove);
         document.querySelector(".game-reset").onclick = startTicTacToe;
         const outcome = result();
