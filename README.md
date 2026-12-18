@@ -10,6 +10,7 @@ A polished, mobile-first social chat prototype inspired by Snapchat. Minty Snap 
 - Map-style screen ready for future friend locations
 - Discover feed with themed content cards
 - Profile and account overview
+- Edit a local display name and username without setup (saved in this browser only)
 - Custom profile pictures stored locally in the browser
 - Four mini-games, including Tic-Tac-Toe, Quick Tap, Emoji Match, and Chicken Panic!
 - Earn 10 virtual coins for each game win; unlock the Plus Pack at 37 coins
@@ -34,4 +35,4 @@ Camera access requires HTTPS or `localhost`. When permission is unavailable or d
 
 ## Demo behavior
 
-This repository is a frontend prototype with no seeded people, conversations, stories, or shared locations. Discover cards are illustrative content. Game coins are saved locally in the browser; camera capture stays local and is not uploaded.
+This repository is a frontend prototype with no seeded people, conversations, stories, or shared locations. Account details and game coins are stored only in the current browser; there is no password login or cross-device sync. Discover cards are illustrative content, and camera capture stays local without being uploaded.
