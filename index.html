@@ -396,6 +396,18 @@
     .game-head .back-btn { flex: 0 0 38px; }
     .game-body { height: calc(100% - 82px); overflow-y: auto; padding: 16px; }
     .game-hub { display: grid; gap: 12px; }
+    .wallet-card {
+      padding: 16px;
+      margin-bottom: 4px;
+      border-radius: 20px;
+      background: linear-gradient(135deg, #fff8cc, #ffe58b);
+      box-shadow: 0 5px 0 #e7c84e;
+    }
+    .wallet-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .wallet-top strong { font-size: 21px; }
+    .wallet-top span { font-size: 12px; font-weight: 800; text-align: right; }
+    .coin-track { height: 10px; margin-top: 10px; overflow: hidden; border-radius: 8px; background: rgba(0,0,0,.12); }
+    .coin-track i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #ff904d, #ff4d9b); transition: width .3s ease; }
     .game-launcher {
       min-height: 150px;
       border: 0;
@@ -410,6 +422,7 @@
     .game-launcher:first-child { background: linear-gradient(145deg, #ff7b54, #ffb44a); }
     .game-launcher:nth-child(2) { background: linear-gradient(145deg, #684df4, #38bdf8); }
     .game-launcher:nth-child(3) { background: linear-gradient(145deg, #19a878, #a4d94c); }
+    .game-launcher:nth-child(4) { background: linear-gradient(145deg, #ff5b8b, #ff9a58); }
     .game-launcher:hover { box-shadow: 0 10px 0 rgba(0,0,0,.1), 0 18px 30px rgba(0,0,0,.14); filter: saturate(1.15); }
     .game-launcher:active { box-shadow: 0 2px 0 rgba(0,0,0,.12); }
     .game-launcher strong { display: block; font-size: 22px; }
@@ -478,6 +491,22 @@
     .memory-card:not(.flipped):not(.matched)::after { content: "✨"; font-size: 26px; }
     .memory-card.flipped, .memory-card.matched { background: #fff; color: #222; box-shadow: 0 4px 0 #e1dcf0; }
     .memory-card.matched { background: #d8ffe9; box-shadow: 0 4px 0 #94dfb2; }
+    .chicken-game { text-align: center; }
+    .chicken-score { margin-bottom: 12px; color: #555; font-weight: 800; }
+    .chicken-arena {
+      min-height: 230px;
+      display: grid;
+      place-items: center;
+      margin-bottom: 18px;
+      border-radius: 24px;
+      background: radial-gradient(circle at 50% 42%, #fff 0 28%, transparent 29%), linear-gradient(145deg, #ffe6a3, #ffd178);
+      font-size: 104px;
+    }
+    .chicken-message { min-height: 44px; margin: 0 0 12px; font-weight: 800; }
+    .chicken-choices { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .chicken-choice { min-height: 58px; border-radius: 18px; color: #fff; font-weight: 850; font-size: 16px; box-shadow: 0 5px 0 rgba(0,0,0,.12); }
+    .chicken-choice[data-guess="chicken"] { background: linear-gradient(145deg, #ff874a, #ffb33f); }
+    .chicken-choice[data-guess="chaos"] { background: linear-gradient(145deg, #7655ef, #bb65d8); }
     .toast {
       position: absolute;
       z-index: 100;
@@ -607,6 +636,44 @@
 
   <script>
     const $ = (id) => document.getElementById(id);
+    const COIN_REWARD = 10;
+    const PLUS_PACK_GOAL = 37;
+    function readGameCoins() {
+      try {
+        const value = Number(localStorage.getItem("minty.gameCoins") || 0);
+        return Number.isFinite(value) ? Math.max(0, Math.floor(value)) : 0;
+      } catch (_) {
+        return 0;
+      }
+    }
+    let gameCoins = readGameCoins();
+    function updateWalletUI() {
+      const count = $("coinCount");
+      if (!count) return;
+      count.textContent = gameCoins;
+      $("plusPackLabel").textContent = gameCoins >= PLUS_PACK_GOAL
+        ? "PLUS PACK UNLOCKED 🎁"
+        : `Plus Pack · ${gameCoins}/${PLUS_PACK_GOAL}`;
+      const progress = $("coinProgress");
+      progress.style.width = Math.min(100, gameCoins / PLUS_PACK_GOAL * 100) + "%";
+      progress.parentElement.setAttribute("aria-valuenow", Math.min(gameCoins, PLUS_PACK_GOAL));
+    }
+    function rewardGameWin() {
+      const before = gameCoins;
+      gameCoins += COIN_REWARD;
+      try {
+        localStorage.setItem("minty.gameCoins", String(gameCoins));
+      } catch (_) {
+        gameCoins = before;
+        toast("Couldn't save your coins on this device.");
+        return false;
+      }
+      updateWalletUI();
+      toast(before < PLUS_PACK_GOAL && gameCoins >= PLUS_PACK_GOAL
+        ? `You won ${COIN_REWARD} coins — Plus Pack unlocked! 🎁`
+        : `You won ${COIN_REWARD} coins! 🪙`);
+      return true;
+    }
     function buildChatList() {
       $("chatList").innerHTML = `
         <div class="empty-state">
@@ -635,7 +702,7 @@
       $("discoverGrid").innerHTML = `
         <button class="discover-card game-card" id="discoverGames" type="button">
           <div class="game-card-art">🎮</div>
-          <div class="discover-copy">Play Mini Games<small>3 games</small></div>
+          <div class="discover-copy">Play Mini Games<small>4 games</small></div>
         </button>` + cards.map(([left,right,title,category,label]) => `
         <article class="discover-card">
           <svg width="100%" height="100%" viewBox="0 0 210 250" preserveAspectRatio="xMidYMid slice" role="img" aria-label="${title}">
@@ -738,21 +805,32 @@
     }
     let botTimer = null;
     let memoryTimer = null;
+    let chickenTimer = null;
     function closeGames() {
       clearTimeout(tapTimer);
       clearTimeout(botTimer);
       clearTimeout(memoryTimer);
+      clearTimeout(chickenTimer);
       $("gameOverlay").classList.remove("open");
     }
     $("gameClose").onclick = closeGames;
     $("gameBack").onclick = showGameHub;
 
     function showGameHub() {
+      clearTimeout(tapTimer);
       clearTimeout(botTimer);
       clearTimeout(memoryTimer);
+      clearTimeout(chickenTimer);
       $("gameTitle").textContent = "Mini Games";
       $("gameBody").innerHTML = `
         <div class="game-hub">
+          <div class="wallet-card">
+            <div class="wallet-top">
+              <strong>🪙 <span id="coinCount">${gameCoins}</span> coins</strong>
+              <span id="plusPackLabel"></span>
+            </div>
+            <div class="coin-track" role="progressbar" aria-label="Plus Pack coin progress" aria-valuemin="0" aria-valuemax="${PLUS_PACK_GOAL}" aria-valuenow="${Math.min(gameCoins, PLUS_PACK_GOAL)}"><i id="coinProgress"></i></div>
+          </div>
           <button class="game-launcher" id="launchTicTacToe" type="button">
             <strong>Tic-Tac-Toe</strong><span>Can you outsmart the tiny bot? 🤖</span><b>XO</b>
           </button>
@@ -762,10 +840,15 @@
           <button class="game-launcher" id="launchMemory" type="button">
             <strong>Emoji Match</strong><span>Find all the matching pairs 🧠</span><b>🧩</b>
           </button>
+          <button class="game-launcher" id="launchChicken" type="button">
+            <strong>Chicken Panic!</strong><span>Spot the chicken. Ignore the chaos. 🐔</span><b>🥔</b>
+          </button>
         </div>`;
+      updateWalletUI();
       $("launchTicTacToe").onclick = startTicTacToe;
       $("launchTap").onclick = startTapGame;
       $("launchMemory").onclick = startMemoryGame;
+      $("launchChicken").onclick = startChickenGame;
     }
 
     function startTicTacToe() {
@@ -807,7 +890,9 @@
         let outcome = result();
         if (outcome) {
           finished = true;
-          render(outcome.winner === "draw" ? "It's a draw!" : "You win! 🎉");
+          const won = outcome.winner === "X";
+          const saved = won && rewardGameWin();
+          render(outcome.winner === "draw" ? "It's a draw!" : won ? (saved ? "You win! +10 coins 🎉" : "You win! 🎉") : "The bot wins");
           return;
         }
         botThinking = true;
@@ -818,7 +903,9 @@
           outcome = result();
           if (outcome) {
             finished = true;
-            render(outcome.winner === "draw" ? "It's a draw!" : "The bot wins");
+            const won = outcome.winner === "X";
+            const saved = won && rewardGameWin();
+            render(outcome.winner === "draw" ? "It's a draw!" : won ? (saved ? "You win! +10 coins 🎉" : "You win! 🎉") : "The bot wins");
           } else {
             render("Your turn");
           }
@@ -852,9 +939,14 @@
       let matched = new Set();
       let moves = 0;
       let locked = false;
+      let rewarded = false;
 
       const render = () => {
         const done = matched.size === cards.length;
+        if (done && !rewarded) {
+          rewarded = true;
+          rewardGameWin();
+        }
         const status = done ? `You found every pair in ${moves} moves! 🎉` : `Moves: ${moves} · Pairs: ${matched.size / 2}/${pairs.length}`;
         $("gameBody").innerHTML = `
           <div class="memory-stats">${status}</div>
@@ -892,6 +984,72 @@
         }
         render();
       };
+      render();
+    }
+
+    function startChickenGame() {
+      clearTimeout(chickenTimer);
+      $("gameTitle").textContent = "Chicken Panic!";
+      const chickens = ["🐔", "🐓"];
+      const distractions = ["🦆", "🐸", "🍌", "🥔", "🦖", "🧀", "🦥"];
+      let round = 1;
+      let score = 0;
+      let emoji = "";
+      let feedback = "";
+      let resolving = false;
+      let finished = false;
+      let rewarded = false;
+      let coinsAwarded = false;
+
+      const nextEmoji = () => Math.random() < .5
+        ? chickens[Math.floor(Math.random() * chickens.length)]
+        : distractions[Math.floor(Math.random() * distractions.length)];
+      const render = () => {
+        $("gameBody").innerHTML = `
+          <div class="chicken-game">
+            ${finished
+              ? `<div class="ttt-status">${score >= 7 ? `You won ${score}/10! ${coinsAwarded ? "+10 coins 🪙" : "🥚"}` : `You got ${score}/10. The chickens escaped 🐔`}</div><button class="game-reset" id="chickenRestart" type="button">Play again 🐔</button>`
+              : `<div class="chicken-score">Round ${Math.min(round, 10)}/10 · Score ${score}</div>
+                <div class="chicken-arena" aria-label="Mystery emoji">${emoji}</div>
+                <p class="chicken-message">${feedback || "Is it a chicken? Decide!"}</p>
+                <div class="chicken-choices">
+                  <button class="chicken-choice" data-guess="chicken" type="button" ${resolving ? "disabled" : ""}>🐔 CHICKEN!</button>
+                  <button class="chicken-choice" data-guess="chaos" type="button" ${resolving ? "disabled" : ""}>🥔 CHAOS!</button>
+                </div>`}`;
+        if (finished) $("chickenRestart").onclick = startChickenGame;
+        else document.querySelectorAll(".chicken-choice").forEach((button) => button.onclick = choose);
+      };
+      const finish = () => {
+        finished = true;
+        if (score >= 7 && !rewarded) {
+          rewarded = true;
+          coinsAwarded = rewardGameWin();
+        }
+        render();
+      };
+      const choose = (event) => {
+        if (resolving || finished) return;
+        const guessedChicken = event.currentTarget.dataset.guess === "chicken";
+        const isChicken = chickens.includes(emoji);
+        const correct = guessedChicken === isChicken;
+        if (correct) score++;
+        feedback = correct
+          ? ["Correct! BAWK! 🐔", "Nailed it, chicken detective! 🔎", "Bawk yeah! 🎉"][Math.floor(Math.random() * 3)]
+          : ["Nope! That potato fooled you 🥔", "Wrong! The duck is offended 🦆", "Chaos wins this round 😵"][Math.floor(Math.random() * 3)];
+        resolving = true;
+        round++;
+        render();
+        chickenTimer = setTimeout(() => {
+          resolving = false;
+          if (round > 10) finish();
+          else {
+            emoji = nextEmoji();
+            feedback = "";
+            render();
+          }
+        }, 600);
+      };
+      emoji = nextEmoji();
       render();
     }
 
@@ -939,7 +1097,8 @@
         const average = Math.round(tapScores.reduce((sum, score) => sum + score, 0) / tapScores.length);
         const best = Math.min(...tapScores);
         tapPhase = "done";
-        renderTap(`${average} ms average`, `Best: ${best} ms · tap to race again 🏁`, "ready");
+        const saved = rewardGameWin();
+        renderTap(`${average} ms average`, `Best: ${best} ms · ${saved ? "+10 coins! " : ""}Tap to race again 🏁`, "ready");
       } else {
         tapRound++;
         tapPhase = "between";
