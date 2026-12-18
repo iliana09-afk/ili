@@ -6,10 +6,8 @@ A polished, mobile-first social chat prototype inspired by Snapchat. Minty Snap 
 
 - Camera-first interface with a live camera feed when permission is granted
 - Front/back camera switching
-- 24-hour style stories viewer
-- Direct chat threads with message composer
-- Friend presence indicators and unread states
-- Map-style friend locations
+- Empty states for chats, stories, and map locations (no seeded fake friends)
+- Map-style screen ready for future friend locations
 - Discover feed with themed content cards
 - Profile and account overview
 - Custom profile pictures stored locally in the browser
@@ -35,4 +33,4 @@ Camera access requires HTTPS or `localhost`. When permission is unavailable or d
 
 ## Demo behavior
 
-This repository is a frontend prototype. Contacts, stories, map locations, friend presence, messages, and Discover content are local demo data and reset with the page. Camera capture also remains local and is not uploaded.
+This repository is a frontend prototype with no seeded people, conversations, stories, or shared locations. Discover cards are illustrative content. Games run in the browser, and camera capture stays local and is not uploaded.
