@@ -546,7 +546,8 @@
       box-shadow: 0 7px 0 rgba(0,0,0,.12), 0 12px 24px rgba(0,0,0,.1);
     }
     .game-launcher:first-child { background: linear-gradient(145deg, #ff7b54, #ffb44a); }
-    .game-launcher:last-child { background: linear-gradient(145deg, #684df4, #38bdf8); }
+    .game-launcher:nth-child(2) { background: linear-gradient(145deg, #684df4, #38bdf8); }
+    .game-launcher:nth-child(3) { background: linear-gradient(145deg, #19a878, #a4d94c); }
     .game-launcher:hover { box-shadow: 0 10px 0 rgba(0,0,0,.1), 0 18px 30px rgba(0,0,0,.14); filter: saturate(1.15); }
     .game-launcher:active { box-shadow: 0 2px 0 rgba(0,0,0,.12); }
     .game-launcher strong { display: block; font-size: 22px; }
@@ -601,6 +602,20 @@
     .tap-game.waiting { background: linear-gradient(145deg, #ff5a67, #ff8e72); color: #fff; box-shadow: 0 7px 0 #ce3f55; }
     .tap-game.ready { background: linear-gradient(145deg, #38d79f, #a6f36d); color: #062c20; box-shadow: 0 7px 0 #20ad7b; }
     .tap-game small { display: block; margin-top: 8px; font-size: 14px; font-weight: 650; }
+    .memory-stats { text-align: center; margin: 4px 0 16px; color: #666; font-weight: 750; }
+    .memory-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+    .memory-card {
+      aspect-ratio: 1;
+      border-radius: 18px;
+      background: linear-gradient(145deg, #735cff, #ad64e8);
+      color: #fff;
+      font-size: 32px;
+      box-shadow: 0 5px 0 #533bb7, 0 8px 14px rgba(0,0,0,.1);
+    }
+    .memory-card:not(.flipped):not(.matched) { font-size: 0; }
+    .memory-card:not(.flipped):not(.matched)::after { content: "✨"; font-size: 26px; }
+    .memory-card.flipped, .memory-card.matched { background: #fff; color: #222; box-shadow: 0 4px 0 #e1dcf0; }
+    .memory-card.matched { background: #d8ffe9; box-shadow: 0 4px 0 #94dfb2; }
     .toast {
       position: absolute;
       z-index: 100;
@@ -969,14 +984,20 @@
       $("gameOverlay").classList.add("open");
       showGameHub();
     }
+    let botTimer = null;
+    let memoryTimer = null;
     function closeGames() {
       clearTimeout(tapTimer);
+      clearTimeout(botTimer);
+      clearTimeout(memoryTimer);
       $("gameOverlay").classList.remove("open");
     }
     $("gameClose").onclick = closeGames;
     $("gameBack").onclick = showGameHub;
 
     function showGameHub() {
+      clearTimeout(botTimer);
+      clearTimeout(memoryTimer);
       $("gameTitle").textContent = "Mini Games";
       $("gameBody").innerHTML = `
         <div class="game-hub">
@@ -986,15 +1007,21 @@
           <button class="game-launcher" id="launchTap" type="button">
             <strong>Quick Tap</strong><span>Wait for green. Don't bonk early! ⚡</span><b>⚡</b>
           </button>
+          <button class="game-launcher" id="launchMemory" type="button">
+            <strong>Emoji Match</strong><span>Find all the matching pairs 🧠</span><b>🧩</b>
+          </button>
         </div>`;
       $("launchTicTacToe").onclick = startTicTacToe;
       $("launchTap").onclick = startTapGame;
+      $("launchMemory").onclick = startMemoryGame;
     }
 
     function startTicTacToe() {
+      clearTimeout(botTimer);
       $("gameTitle").textContent = "Tic-Tac-Toe";
       let board = Array(9).fill("");
       let finished = false;
+      let botThinking = false;
 
       const wins = [
         [0,1,2], [3,4,5], [6,7,8],
@@ -1012,7 +1039,7 @@
         $("gameBody").innerHTML = `
           <div class="ttt-status">${message}</div>
           <div class="ttt-board">
-            ${board.map((value, i) => `<button class="ttt-cell" data-cell="${i}" data-mark="${value}" type="button">${value}</button>`).join("")}
+            ${board.map((value, i) => `<button class="ttt-cell" data-cell="${i}" data-mark="${value}" type="button" ${botThinking || finished ? "disabled" : ""}>${value}</button>`).join("")}
           </div>
           <button class="game-reset" type="button">Run it back ↻</button>`;
         document.querySelectorAll(".ttt-cell").forEach((cell) => cell.onclick = playerMove);
@@ -1031,69 +1058,141 @@
           render(outcome.winner === "draw" ? "It's a draw!" : "You win! 🎉");
           return;
         }
-        botMove();
-        outcome = result();
-        if (outcome) {
-          finished = true;
-          render(outcome.winner === "draw" ? "It's a draw!" : "The bot wins");
-        } else {
-          render("Your turn");
-        }
+        botThinking = true;
+        render("🤖 The tiny bot is thinking...");
+        botTimer = setTimeout(() => {
+          botThinking = false;
+          botMove();
+          outcome = result();
+          if (outcome) {
+            finished = true;
+            render(outcome.winner === "draw" ? "It's a draw!" : "The bot wins");
+          } else {
+            render("Your turn");
+          }
+        }, 850);
       };
       const botMove = () => {
         const open = board.map((value, i) => value ? null : i).filter((i) => i !== null);
         if (!open.length) return;
-        const strategic = open.find((i) => {
+        const winningMove = open.find((i) => {
           board[i] = "O";
           const won = result()?.winner === "O";
           board[i] = "";
           return won;
         });
-        const blocking = open.find((i) => {
-          board[i] = "X";
-          const won = result()?.winner === "X";
-          board[i] = "";
-          return won;
-        });
-        const i = strategic ?? blocking ?? (board[4] === "" ? 4 : open[Math.floor(Math.random() * open.length)]);
+        const i = (winningMove && Math.random() < .4) ? winningMove : open[Math.floor(Math.random() * open.length)];
         board[i] = "O";
       };
       render("Your turn");
     }
 
+    function startMemoryGame() {
+      clearTimeout(memoryTimer);
+      $("gameTitle").textContent = "Emoji Match";
+      const pairs = ["🍓", "🐸", "🌈", "🍕", "🐙", "🎈"];
+      const cards = [...pairs, ...pairs].map((emoji, id) => ({ id, emoji }));
+      for (let i = cards.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [cards[i], cards[j]] = [cards[j], cards[i]];
+      }
+      let revealed = [];
+      let matched = new Set();
+      let moves = 0;
+      let locked = false;
+
+      const render = () => {
+        const done = matched.size === cards.length;
+        const status = done ? `You found every pair in ${moves} moves! 🎉` : `Moves: ${moves} · Pairs: ${matched.size / 2}/${pairs.length}`;
+        $("gameBody").innerHTML = `
+          <div class="memory-stats">${status}</div>
+          <div class="memory-grid">
+            ${cards.map((card, i) => {
+              const shown = matched.has(i) || revealed.includes(i);
+              return `<button class="memory-card ${shown ? (matched.has(i) ? "matched" : "flipped") : ""}" data-memory="${i}" type="button" aria-label="${shown ? card.emoji : "Hidden card"}">${shown ? card.emoji : ""}</button>`;
+            }).join("")}
+          </div>
+          <button class="game-reset" id="memoryRestart" type="button">${done ? "Play again ↻" : "Shuffle & restart ↻"}</button>`;
+        document.querySelectorAll(".memory-card").forEach((card) => card.onclick = flipCard);
+        $("memoryRestart").onclick = startMemoryGame;
+      };
+      const flipCard = (event) => {
+        const index = Number(event.currentTarget.dataset.memory);
+        if (locked || matched.has(index) || revealed.includes(index)) return;
+        revealed.push(index);
+        if (revealed.length === 2) {
+          moves++;
+          const [first, second] = revealed;
+          if (cards[first].emoji === cards[second].emoji) {
+            matched.add(first);
+            matched.add(second);
+            revealed = [];
+          } else {
+            locked = true;
+            render();
+            memoryTimer = setTimeout(() => {
+              revealed = [];
+              locked = false;
+              render();
+            }, 700);
+            return;
+          }
+        }
+        render();
+      };
+      render();
+    }
+
     let tapTimer = null;
     let tapStart = 0;
     let tapPhase = "idle";
+    let tapRound = 1;
+    let tapScores = [];
     function startTapGame() {
       $("gameTitle").textContent = "Quick Tap";
-      tapPhase = "idle";
       clearTimeout(tapTimer);
-      renderTap("Tap to start", "Tap when the screen turns green");
+      tapRound = 1;
+      tapScores = [];
+      tapPhase = "intro";
+      renderTap("Ready, set...", "Tap to start your 5-round challenge");
     }
     function renderTap(title, detail, phase = "") {
       $("gameBody").innerHTML = `<button class="tap-game ${phase}" id="tapTarget" type="button">${title}<small>${detail}</small></button>`;
       $("tapTarget").onclick = handleTap;
     }
     function handleTap() {
-      if (tapPhase === "idle") {
+      if (tapPhase === "done") {
+        startTapGame();
+        return;
+      }
+      if (["intro", "between", "early"].includes(tapPhase)) {
         tapPhase = "waiting";
-        renderTap("Wait...", "Don't tap yet", "waiting");
+        renderTap("Hold it...", `Wait for green · round ${tapRound}/5`, "waiting");
         tapTimer = setTimeout(() => {
           tapPhase = "ready";
           tapStart = performance.now();
-          renderTap("Tap!", "Now!", "ready");
-        }, 1200 + Math.random() * 2200);
+          renderTap("TAP!", "Go go go!", "ready");
+        }, 1500 + Math.random() * 2300);
         return;
       }
       if (tapPhase === "waiting") {
         clearTimeout(tapTimer);
-        tapPhase = "idle";
-        renderTap("Too soon!", "Tap to try again");
+        tapPhase = "early";
+        renderTap("False start! 😅", "Tap to retry this round");
         return;
       }
       const ms = Math.round(performance.now() - tapStart);
-      tapPhase = "idle";
-      renderTap(`${ms} ms`, ms < 220 ? "Lightning fast!" : "Tap to play again");
+      tapScores.push(ms);
+      if (tapScores.length === 5) {
+        const average = Math.round(tapScores.reduce((sum, score) => sum + score, 0) / tapScores.length);
+        const best = Math.min(...tapScores);
+        tapPhase = "done";
+        renderTap(`${average} ms average`, `Best: ${best} ms · tap to race again 🏁`, "ready");
+      } else {
+        tapRound++;
+        tapPhase = "between";
+        renderTap(`${ms} ms!`, `Round ${tapScores.length}/5 · tap for the next one`);
+      }
     }
 
     let stream = null;

@@ -13,7 +13,7 @@ A polished, mobile-first social chat prototype inspired by Snapchat. Minty Snap 
 - Discover feed with themed content cards
 - Profile and account overview
 - Custom profile pictures stored locally in the browser
-- Mini Games, including Tic-Tac-Toe and a reaction-time challenge
+- Mini Games, including an easier-paced Tic-Tac-Toe bot, a five-round reaction challenge, and Emoji Match
 - Responsive layout for phones and desktop browsers
 - No build step or package installation required
 
